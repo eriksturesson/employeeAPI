@@ -21,7 +21,7 @@ jobs:
       - name: Generate compatible lockfile security candidate
         run: |
           cp package-lock.json "$RUNNER_TEMP/employee-original-lock.json"
-          npm update minimatch --package-lock-only --ignore-scripts --no-fund
+          npm update @typescript-eslint/eslint-plugin @typescript-eslint/parser --package-lock-only --ignore-scripts --no-fund
           git diff --exit-code -- package.json
           node -e 'const a=require(process.env.RUNNER_TEMP+"/employee-original-lock.json"),b=require("./package-lock.json"); if(JSON.stringify({...a,packages:null})!==JSON.stringify({...b,packages:null}))process.exit(1); const changes=Object.fromEntries([...new Set([...Object.keys(a.packages),...Object.keys(b.packages)])].filter(k=>JSON.stringify(a.packages[k])!==JSON.stringify(b.packages[k])).map(k=>[k,b.packages[k]??null])); console.log("LOCK_DELTA="+JSON.stringify(changes)); if(Object.keys(b.packages).join("\\n")!==Object.keys(b.packages).sort().join("\\n"))console.log("LOCK_ORDER="+JSON.stringify(Object.keys(b.packages)));'
           echo "LOCK_BLOB_SHA=$(git hash-object package-lock.json)"
