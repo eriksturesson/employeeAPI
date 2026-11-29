@@ -19,7 +19,10 @@ jobs:
       - name: Refresh existing lockfile (temporary)
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          status=0
+          npm audit fix --package-lock-only --ignore-scripts --omit=dev || status=$?
           node -e 'const fs = require("node:fs"); for (const line of fs.readFileSync("package-lock.json", "utf8").trimEnd().split("\n")) console.log("LOCKFILE_JSON:" + line)'
+          exit "$status"
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test -- --runInBand
