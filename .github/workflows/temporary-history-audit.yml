@@ -1,0 +1,42 @@
+name: Temporary historical secret audit
+on:
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan reachable Git history without publishing any findings
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git rev-list --all --count
+          docker pull ghcr.io/gitleaks/gitleaks:v8.30.1
+          image="$(docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/gitleaks/gitleaks:v8.30.1)"
+          printf 'Scanner image: %s\n' "$image"
+          out="$(mktemp -d)"
+          trap 'rm -rf "$out"' EXIT
+          chmod 777 "$out"
+          status=0
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            -v "$PWD:/repo:ro" -v "$out:/report" "$image" \
+            git --log-opts="--all" --redact=100 --no-banner --exit-code=42 --report-format=json --report-path=/report/findings.json /repo \
+            > "$out/scanner.log" 2>&1 || status=$?
+          if [ "$status" != 0 ] && [ "$status" != 42 ]; then
+            echo "Scanner failed; no conclusion (raw output intentionally withheld)."
+            exit 1
+          fi
+          test -f "$out/findings.json"
+          count="$(jq -er 'if type == "array" then length else error("invalid report") end' "$out/findings.json")"
+          printf 'Historical secret pattern findings: %s\n' "$count"
+          test "$status" = 0 && test "$count" = 0
