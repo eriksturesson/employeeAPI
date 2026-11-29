@@ -1,0 +1,37 @@
+name: Verify interview project
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Refresh existing lockfile (temporary)
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node -e 'const fs = require("node:fs"); for (const line of fs.readFileSync("package-lock.json", "utf8").trimEnd().split("\n")) console.log("LOCKFILE_JSON:" + line)'
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test -- --runInBand
+      - name: Check production-only dependency installation and start
+        run: |
+          npm prune --omit=dev --ignore-scripts --no-audit
+          PORT=3005 NODE_ENV=development npm start > "$RUNNER_TEMP/employee-api.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3005/employees -o /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3005/employees -o /dev/null
+      - run: npm audit --omit=dev --audit-level=high
