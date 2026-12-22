@@ -13,8 +13,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # exact v7
         with:
           persist-credentials: false
-      # v1.0.0: reuse setup and locked install only; preserve project-specific checks below.
-      - uses: eriksturesson/shared-workflows/actions/node-ci@a333a50aaa0f1eda106f35206de9a4d52fba4d30
+      # v1.1.0: reuse setup and locked install only; preserve project-specific checks below.
+      - uses: eriksturesson/shared-workflows/actions/node-ci@0aae66ad6cf074412eee82e5474133bdcae593f7 # v1.1.0
         env:
           NPM_CONFIG_IGNORE_SCRIPTS: 'true'
         with:
